@@ -196,9 +196,12 @@ def strike(motivo, extra=""):
     sospecha -> contador incrby; eventos -> lista lpush; baneo -> clave con TTL.
     Sin lee-modifica-escribe -> sin carreras de concurrencia."""
     ip = _ip(); now = time.time()
+    # Objetivo: ruta + query (donde viaja el payload), recortado para el panel.
+    ruta = request.full_path[:-1] if request.full_path.endswith("?") else request.full_path
+    ruta = ruta[:160]
     sosp = ALM.incrby(f"susp:{ip}", PESOS.get(motivo, 1), ttl=EXP_TTL)
     ALM.lpush(f"ev:{ip}", json.dumps({"t": now, "motivo": motivo,
-              "path": request.path, "extra": extra}), maxlen=50, ttl=EXP_TTL)
+              "path": ruta, "extra": extra}), maxlen=50, ttl=EXP_TTL)
     alerta(motivo, extra)
     if sosp >= UMBRAL_EXPULSION and not ALM.get(f"ban:{ip}"):
         ALM.set(f"ban:{ip}", "1", ttl=BAN_SEG)   # el TTL gestiona la 2a oportunidad
@@ -305,8 +308,8 @@ def cabeceras(resp):
             "default-src 'self'; "
             "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
             "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
-            "img-src 'self' data: https://*.basemaps.cartocdn.com; "
-            "connect-src 'self' http://ip-api.com")
+            "img-src 'self' data: https://*.tile.openstreetmap.org; "
+            "connect-src 'self'")
     else:
         resp.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
     resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
