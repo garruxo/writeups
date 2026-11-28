@@ -68,6 +68,8 @@ control(){
     echo "  4) Reiniciar (limpia baneos y expedientes)"
     echo "  5) Estado"
     echo "  6) Atacar (demo: ver el muro aguantar)"
+    echo "  7) Ataque HIBRIDO (varios actores, varias tecnicas) 🌍"
+    echo "  8) Emulador de AMENAZAS (defensa proactiva / purple team)"
     echo "  0) Volver"; echo
     read -rp "  Opcion: " o; echo
     case "$o" in
@@ -77,6 +79,8 @@ control(){
       4) apagar; sleep 1; encender; echo -e "  ${V}Reiniciada (estado limpio).${X}"; pausa;;
       5) estado; pausa;;
       6) atacar_demo; pausa;;
+      7) encender; python3 atacante_hibrido.py; pausa;;
+      8) encender; python3 emulador_amenazas.py; pausa;;
       0) break;;
     esac
   done

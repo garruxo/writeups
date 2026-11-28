@@ -116,6 +116,13 @@ WAF = [
         r"|information_schema|\bfrom\s+users\b")),  # enumeracion
     ("xss",  re.compile(r"<script|onerror\s*=|onload\s*=|javascript:|<svg|<img[^>]+src")),
     ("traversal", re.compile(r"\.\./|\.\.\\|/etc/passwd|/etc/shadow")),
+    # Inyeccion de comandos: metacaracter de shell seguido de un comando, o
+    # sustitucion de comando $(...) / `...`. Exige el comando -> pocos FP.
+    ("cmdi", re.compile(
+        r"[;|&]\s*(cat|ls|id|whoami|pwd|uname|wget|curl|nc|bash|sh|ping|chmod|rm|echo)\b"
+        r"|\$\([^)]+\)|`[^`]+`", re.I)),
+    # SSTI (inyeccion de plantilla): {{...}} {%...%} ${...} <%...%>
+    ("ssti", re.compile(r"\{\{.{0,60}\}\}|\{%.{0,60}%\}|\$\{.{0,60}\}|<%.{0,60}%>")),
 ]
 SCANNERS = re.compile(r"sqlmap|nikto|nmap|dirbuster|gobuster|masscan|hydra|wpscan|acunetix|nuclei", re.I)
 # ---- Tercer cerebro: expediente por IP ("no me fio de ti") --------------
