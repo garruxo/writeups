@@ -78,6 +78,15 @@ def corpus_normal(n=3000):
             out.append(f"/muro autor={random.choice(NOMBRES)} mensaje={msg}")
         else:
             out.append("/?q=" + " ".join(random.choices(PALABRAS, k=random.randint(1, 4))))
+    # APRENDIZAJE: añade lo normal aprendido de los falsos positivos corregidos
+    # (aprendizaje.py). Asi la IA deja de marcar lo legitimo que antes marcaba mal.
+    extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aprendido_normal.txt")
+    if os.path.exists(extra):
+        try:
+            with open(extra, encoding="utf-8") as fh:
+                out += [l.strip() for l in fh if l.strip()]
+        except OSError:
+            pass
     return out
 
 def corpus_ataques(n=500):

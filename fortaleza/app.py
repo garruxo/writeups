@@ -11,6 +11,11 @@ from urllib.parse import unquote_plus
 from flask import Flask, request, jsonify, Response, g
 from almacen import crear_almacen
 import geo
+try:
+    import agentes                         # identidad cripto de los 4 agentes + canal C2
+except Exception as _e:
+    agentes = None
+    print(f"[C2] canal de ordenes desactivado: {_e}")
 
 APP_DIR  = os.path.dirname(os.path.abspath(__file__))
 DB_PATH  = os.path.join(APP_DIR, "fortaleza.db")
@@ -228,7 +233,7 @@ def guardia():
     # El panel de monitorizacion siempre es accesible (si no, al atacar desde
     # el mismo equipo te bloquearias el mapa a ti mismo). En produccion iria
     # en una interfaz separada y protegida por rol admin.
-    if request.path in ("/mapa", "/api/ataques"):
+    if request.path in ("/mapa", "/api/ataques", "/c2"):
         return
     # Registro de trafico REAL (corpus) si esta activado
     if TRAFICO_LOG:
@@ -470,6 +475,61 @@ def api_ataques():
         })
     datos.sort(key=lambda d: -d["sospecha"])
     return jsonify(datos)
+
+# ---- Cuadro de ordenes (C2): SOLO ordenes cifradas y firmadas por el llavero -
+ORDENES_VALIDAS = {"BAN", "DESBAN", "CERRAR_FRONTERA", "BLOQUEAR_PAIS",
+                   "DESBLOQUEAR_PAIS", "REENTRENAR", "ESTADO"}
+
+@app.route("/c2", methods=["POST"])
+def c2():
+    if agentes is None:
+        return jsonify(error="C2 no disponible (falta agentes.py)"), 503
+    sobre = request.get_json(silent=True)
+    if not isinstance(sobre, dict):
+        return jsonify(error="sobre invalido"), 400
+    try:
+        orden = json.loads(agentes.descifrar(sobre))   # verifica firma del bus; lanza si no cuadra
+    except Exception:
+        sec.warning(f"SECURITY c2 orden RECHAZADA (firma invalida) ip={_ip()}")
+        return jsonify(error="orden rechazada: firma invalida"), 403
+    accion = (orden.get("accion") or "").upper()
+    arg = orden.get("arg")
+    ts = orden.get("ts", 0); nonce = orden.get("nonce", "")
+    if abs(time.time() - ts) > 120:                    # anti-replay: caducidad
+        return jsonify(error="orden caducada"), 403
+    if not nonce or ALM.get(f"c2nonce:{nonce}"):       # anti-replay: nonce unico
+        return jsonify(error="nonce repetido o ausente"), 403
+    ALM.set(f"c2nonce:{nonce}", "1", ttl=300)
+    if accion not in ORDENES_VALIDAS:
+        return jsonify(error=f"orden desconocida: {accion}"), 400
+    res = ejecutar_orden(accion, arg)
+    sec.info(f"SECURITY c2 orden EJECUTADA accion={accion} arg={arg!r}")
+    return jsonify(ok=True, accion=accion, resultado=res)
+
+def ejecutar_orden(accion, arg):
+    global MODELO_IA
+    if accion == "ESTADO":
+        return {"baneados": len(ALM.keys("ban:")), "fronteras": len(ALM.keys("front:")),
+                "paises_bloqueados": sorted(PAISES_BLOQUEADOS)}
+    if accion == "BAN" and arg:
+        ALM.set(f"ban:{arg}", "1", ttl=BAN_SEG); return f"{arg} baneado {BAN_SEG}s"
+    if accion == "DESBAN" and arg:
+        ALM.delete(f"ban:{arg}"); return f"{arg} desbaneado"
+    if accion == "CERRAR_FRONTERA" and arg:
+        f = ALM.jget(f"front:{arg}") or {"subred": arg, "ips": [], "expulsiones": 0, "desde": time.time()}
+        f.update(bloqueada=True, hasta=time.time() + FRONTERA_SEG)
+        ALM.jset(f"front:{arg}", f, ttl=FRONTERA_SEG); return f"frontera {arg} cerrada"
+    if accion == "BLOQUEAR_PAIS" and arg:
+        PAISES_BLOQUEADOS.add(arg.upper()); return f"pais {arg.upper()} bloqueado"
+    if accion == "DESBLOQUEAR_PAIS" and arg:
+        PAISES_BLOQUEADOS.discard(arg.upper()); return f"pais {arg.upper()} desbloqueado"
+    if accion == "REENTRENAR":
+        try:
+            import cerebro_ia
+            cerebro_ia.entrenar(); MODELO_IA = cerebro_ia.cargar(); return "IA reentrenada"
+        except Exception as e:
+            return f"no se pudo reentrenar: {e}"
+    return "sin efecto (falta argumento)"
 
 @app.route("/mapa")
 def mapa():

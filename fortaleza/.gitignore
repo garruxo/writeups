@@ -27,3 +27,11 @@ anomalousTraffic*.txt
 _normal_csic.txt
 *.csv
 web_attack.csv
+
+# llavero secreto de los agentes (codigo binario unico) - NUNCA al repo
+agentes.keys
+# datos generados por el anzuelo y el aprendizaje
+honeypot_capturas.jsonl
+feedback.jsonl
+aprendido_normal.txt
+aprendido_ataques.txt

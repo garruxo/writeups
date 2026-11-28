@@ -188,6 +188,35 @@ ia(){
   done
 }
 
+# ---------- AGENTES / C2 ----------
+agentes_c2(){
+  while true; do
+    clear; echo -e "${M}== AGENTES / C2 (canal cifrado) ==${X}\n"
+    echo "  1) Ver los 4 agentes y su codigo binario unico"
+    echo "  2) Arrancar el ANZUELO (honeypot) en :8888"
+    echo "  3) Cuadro de ordenes: DEMO (cifra + rechaza orden falsa)"
+    echo "  4) Emitir una orden (BAN/DESBAN/CERRAR_FRONTERA/BLOQUEAR_PAIS/REENTRENAR/ESTADO)"
+    echo "  5) APRENDIZAJE (ingiere anzuelo + errores, sugiere firmas, reentrena)"
+    echo "  6) Marcar un error para aprender (FP=falso positivo / FN=falso negativo)"
+    echo "  0) Volver"; echo
+    read -rp "  Opcion: " o; echo
+    case "$o" in
+      1) python3 agentes.py | sed 's/^/  /'; pausa;;
+      2) echo -e "  ${C}Anzuelo escuchando. Ctrl+C para pararlo.${X}"
+         echo "  (expuesto: HP_HOST=0.0.0.0 HP_PORT=8888 python3 honeypot.py)"; echo
+         python3 honeypot.py; pausa;;
+      3) encender; python3 cuadro_ordenes.py --demo; pausa;;
+      4) encender
+         read -rp "  Orden (p.ej. BAN 185.220.101.4): " linea
+         python3 cuadro_ordenes.py $linea; echo; pausa;;
+      5) python3 aprendizaje.py | sed 's/^/  /'; pausa;;
+      6) read -rp "  Tipo (fp/fn): " t; read -rp "  Texto de la peticion: " tx
+         python3 aprendizaje.py "$t" "$tx"; pausa;;
+      0) break;;
+    esac
+  done
+}
+
 # ---------- PRODUCCION ----------
 produccion(){
   while true; do
@@ -232,6 +261,7 @@ while true; do
   echo -e "   2) 📊  Analisis     (log, expedientes, mapa, skew)"
   echo -e "   3) 🧠  IA           (metricas, reentrenar, probar)"
   echo -e "   4) 🏭  Produccion   (gunicorn + Redis + HTTPS)"
+  echo -e "   5) 🔐  Agentes/C2   (anzuelo, ordenes cifradas, aprendizaje)"
   echo -e "   0) Salir (la Fortaleza sigue encendida)"; echo
   read -rp "   Elige: " op; echo
   case "$op" in
@@ -239,6 +269,7 @@ while true; do
     2) analisis;;
     3) ia;;
     4) produccion;;
+    5) agentes_c2;;
     0) echo -e "  ${C}Hasta la proxima, Daniel. (opcion Control>Parar para apagarla)${X}"; exit 0;;
     *) echo -e "  ${R}Opcion no valida.${X}"; sleep 1;;
   esac
