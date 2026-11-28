@@ -454,6 +454,7 @@ def api_ataques():
             "lon": g.get("lon"),
             "n_eventos": len(evs),
             "ultimo": ult["motivo"] if ult else None,
+            "objetivo": ult.get("path") if ult else None,   # ruta atacada
             "hace_seg": round(now - ult["t"]) if ult else 0,
             "eventos": evs[:8],
         })
